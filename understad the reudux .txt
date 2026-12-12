@@ -1,0 +1,287 @@
+# Redux, Finally Made Simple
+
+Redux is a shared place for app data. Components can read from it and ask
+to update it without passing that data through every component in between.
+
+## Remember the words
+
+Think of the Redux store as a shared office notebook:
+
+- **Store**: the notebook; it holds the app's shared state.
+- **Slice**: one section of the notebook, such as authentication. A slice is
+  Redux Toolkit's way to group state and its update rules.
+- **Action**: a request slip that says what happened, such as "log in."
+- **Reducer**: the rule that takes the current state and an action and
+  calculates the next state.
+- **Dispatch**: handing the request slip to the store.
+- **Selector**: reading a value from the notebook.
+- **Provider**: connecting the notebook to React so components can access it.
+
+The reducer name is related to JavaScript's `reduce`: the current state is
+like the accumulator, and an action is like the next item. The reducer
+calculates the next state, which becomes the current state for the next action.
+
+## The flow
+
+```text
+Component dispatches an action
+          ↓
+Store sends the action to the reducer
+          ↓
+Reducer calculates the next state
+          ↓
+Store keeps the new state
+          ↓
+useSelector reads it in a component
+```
+
+# With Redux Toolkit
+
+Redux Toolkit creates action creators and the reducer from a slice. This is
+the approach used in this project.
+
+## 1. Create a slice
+
+```js
+// authSlice.js
+import { createSlice } from "@reduxjs/toolkit";
+
+const initialState = {
+  status: false,
+  userData: null,
+};
+
+const authSlice = createSlice({
+  name: "auth",
+  initialState,
+  reducers: {
+    login: (state, action) => {
+      state.status = true;
+      state.userData = action.payload.userData;
+    },
+    logout: (state) => {
+      state.status = false;
+      state.userData = null;
+    },
+  },
+});
+
+// These action creators are for components to use.
+export const { login, logout } = authSlice.actions;
+
+// This reducer is for the store to use.
+export default authSlice.reducer;
+```
+
+`createSlice` gives you two important things:
+
+- `authSlice.actions.login` and `authSlice.actions.logout` create action
+  objects for dispatching.
+- `authSlice.reducer` is the reducer function the store uses.
+
+For example, `login({ userData: someUser })` creates an action roughly like:
+
+```js
+{
+  type: "auth/login",
+  payload: { userData: someUser }
+}
+```
+
+The reducer reads `action.payload.userData`, so pass an object with a
+`userData` property. Redux Toolkit uses Immer, which is why the reducer can
+look like it changes `state` directly while still updating state safely.
+
+## 2. Register the reducer in the store
+
+```js
+// store.js
+import { configureStore } from "@reduxjs/toolkit";
+import authReducer from "./authSlice";
+
+const store = configureStore({
+  reducer: {
+    auth: authReducer,
+  },
+});
+
+export default store;
+```
+
+`authReducer` is just the local name for the default export from
+`authSlice.js`. The key `auth` determines the state path:
+
+```js
+state.auth.status
+state.auth.userData
+```
+
+## 3. Give React access with Provider
+
+Put `Provider` around your app, usually in `main.jsx`:
+
+```jsx
+import { Provider } from "react-redux";
+import store from "./store/store";
+
+<Provider store={store}>
+  <App />
+</Provider>
+```
+
+`Provider` connects the Redux store to React components inside it.
+
+## 4. Read state and dispatch actions in a component
+
+```jsx
+import { useDispatch, useSelector } from "react-redux";
+import { login, logout } from "./store/authSlice";
+
+function Account() {
+  const status = useSelector((state) => state.auth.status);
+  const userData = useSelector((state) => state.auth.userData);
+  const dispatch = useDispatch();
+
+  const signIn = (someUser) => {
+    dispatch(login({ userData: someUser }));
+  };
+
+  const signOut = () => {
+    dispatch(logout());
+  };
+
+  return <p>{status ? `Logged in as ${userData.name}` : "Logged out"}</p>;
+}
+```
+
+`useSelector` reads from the store. `useDispatch` gives you the store's
+dispatch function. Dispatching an action makes the store run the reducer;
+components using the changed value then get updated.
+
+# Without Redux Toolkit (plain Redux)
+
+The overall flow stays the same, but you write more yourself. You define the
+action types, action creators, reducer, and store setup. React components still
+use `Provider`, `useDispatch`, and `useSelector` from React-Redux.
+
+## 1. Define action types and action creators
+
+```js
+// authActions.js
+export const LOGIN = "auth/login";
+export const LOGOUT = "auth/logout";
+
+export const login = (userData) => ({
+  type: LOGIN,
+  payload: { userData },
+});
+
+export const logout = () => ({
+  type: LOGOUT,
+});
+```
+
+Calling `login(someUser)` creates the action object. `dispatch` sends it to the
+store.
+
+## 2. Write the reducer yourself
+
+```js
+// authReducer.js
+import { LOGIN, LOGOUT } from "./authActions";
+
+const initialState = {
+  status: false,
+  userData: null,
+};
+
+function authReducer(state = initialState, action) {
+  switch (action.type) {
+    case LOGIN:
+      return {
+        ...state,
+        status: true,
+        userData: action.payload.userData,
+      };
+
+    case LOGOUT:
+      return {
+        ...state,
+        status: false,
+        userData: null,
+      };
+
+    default:
+      return state;
+  }
+}
+
+export default authReducer;
+```
+
+Plain Redux reducers must not mutate the existing state. They return a new
+state object instead. The `...state` copies the existing fields before
+overriding the ones that changed.
+
+## 3. Create the store
+
+```js
+// store.js
+import { combineReducers, createStore } from "redux";
+import authReducer from "./authReducer";
+
+const rootReducer = combineReducers({
+  auth: authReducer,
+});
+
+const store = createStore(rootReducer);
+
+export default store;
+```
+
+`combineReducers` puts each reducer under its named key, so the state is still
+read as `state.auth.status` and `state.auth.userData`.
+
+## 4. Connect and use it in React
+
+Use the same Provider setup and React-Redux hooks:
+
+```jsx
+import { Provider, useDispatch, useSelector } from "react-redux";
+import store from "./store";
+import { login, logout } from "./authActions";
+
+function Account() {
+  const status = useSelector((state) => state.auth.status);
+  const dispatch = useDispatch();
+
+  const signIn = (someUser) => {
+    dispatch(login(someUser));
+  };
+
+  const signOut = () => {
+    dispatch(logout());
+  };
+
+  return <p>{status ? "Logged in" : "Logged out"}</p>;
+}
+
+function Root() {
+  return (
+    <Provider store={store}>
+      <Account />
+    </Provider>
+  );
+}
+```
+
+## The difference to remember
+
+- **Redux Toolkit**: define a slice; it creates the action creators and reducer
+  for you.
+- **Plain Redux**: write action creators and reducer yourself.
+- **Both**: have a store; dispatch actions to request updates; use selectors to
+  read state in React.
+
+Redux Toolkit is recommended for most new Redux apps. Plain Redux is useful
+for learning what the toolkit is doing for you.

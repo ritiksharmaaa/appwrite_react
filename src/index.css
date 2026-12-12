@@ -2,3 +2,64 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  .post-content {
+    color: #334155;
+    font-size: 1.0625rem;
+    line-height: 1.85;
+  }
+
+  .post-content h1,
+  .post-content h2,
+  .post-content h3 {
+    margin: 2rem 0 0.75rem;
+    color: #0f172a;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .post-content h1 {
+    font-size: 2rem;
+  }
+
+  .post-content h2 {
+    font-size: 1.5rem;
+  }
+
+  .post-content h3 {
+    font-size: 1.25rem;
+  }
+
+  .post-content p,
+  .post-content ul,
+  .post-content ol,
+  .post-content blockquote {
+    margin: 1rem 0;
+  }
+
+  .post-content ul,
+  .post-content ol {
+    padding-left: 1.5rem;
+  }
+
+  .post-content ul {
+    list-style: disc;
+  }
+
+  .post-content ol {
+    list-style: decimal;
+  }
+
+  .post-content a {
+    color: #4338ca;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .post-content img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.75rem;
+  }
+}
+

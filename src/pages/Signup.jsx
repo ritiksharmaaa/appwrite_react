@@ -1,12 +1,7 @@
-import React from 'react'
-import { SignUp as SignupComponent } from '../components'
+import { SignUp as SignupComponent } from "../components";
 
 function Signup() {
-  return (
-    <div className='py-8'>
-        <SignupComponent/>
-    </div>
-  )
+  return <SignupComponent />;
 }
 
-export default Signup
+export default Signup;

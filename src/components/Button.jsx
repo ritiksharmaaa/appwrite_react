@@ -1,19 +1,20 @@
-import React from 'react'
-
 function Button({
-    children ,
-    type= "button" ,
-    bgColor="bg-blue-600" ,
-    textColor = "text-white",
-    className = "" , 
-    ...props}
-       
-       ) {
+  children,
+  type = "button",
+  bgColor = "bg-indigo-700 hover:bg-indigo-800",
+  textColor = "text-white",
+  className = "",
+  ...props
+}) {
   return (
-    <button className={`px-4 py-4 rounded-lg ${className} ${bgColor} ${textColor }`} {...props}>
-        {children}
+    <button
+      type={type}
+      className={`inline-flex items-center justify-center rounded-md px-5 py-2.5 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${bgColor} ${textColor} ${className}`}
+      {...props}
+    >
+      {children}
     </button>
-  )
+  );
 }
 
-export default Button
+export default Button;

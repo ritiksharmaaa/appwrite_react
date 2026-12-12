@@ -1,35 +1,47 @@
-import React from "react";
 import { Editor } from "@tinymce/tinymce-react";
 import { Controller } from "react-hook-form";
-//  here you can use this editor via forward ref it work but we can us eit in another ways
 
-//  control props came from controller of hooks form
-
-function RTE({ name, control, label, defaultValue="" }) {
-  // console.log("from rte ", defaultValue)
+function RTE({ name, control, label, defaultValue = "" }) {
   return (
-    <div className="w-full ">
-      {label && <label className="inline-block mb-1 pl-1 ">{label}</label>}
+    <div className="w-full">
+      {label && (
+        <label className="mb-2 block text-sm font-medium text-slate-800">
+          {label}
+        </label>
+      )}
       <Controller
         name={name || "content"}
         control={control}
         render={({ field: { onChange } }) => (
           <Editor
-          apiKey='jz9n9t0itvz1ib6xq58ot5xnr1fwxgs60rig0uv1l1qhelu8'
-
+            apiKey={import.meta.env.VITE_TINYMCE_API_KEY}
             initialValue={defaultValue}
             init={{
               branding: false,
-              height: 500,
-              menubar: true,
+              height: 440,
+              menubar: false,
               plugins: [
-                "advlist autolink lists image charmap print preview anchor",
-                "searchreplace visualblock code fullscreen",
-                "insertdatetime media table paste code help wordcount anchor ",
+                "advlist",
+                "autolink",
+                "lists",
+                "link",
+                "image",
+                "charmap",
+                "preview",
+                "anchor",
+                "searchreplace",
+                "visualblocks",
+                "code",
+                "fullscreen",
+                "insertdatetime",
+                "media",
+                "table",
+                "wordcount",
               ],
               toolbar:
-                "undo redo | formatselect | bold italic | backcolor |  alignleft aligncenter alignjustify  |  bulllist numlist outdent indent | removeformat help ",
-                content_style : "body {font-family:Helvetica, Arial , sans-serif ; font-size:14px }"
+                "undo redo | blocks | bold italic | bullist numlist | link image | alignleft aligncenter alignright | removeformat",
+              content_style:
+                "body { font-family: Arial, sans-serif; font-size: 15px; color: #1e293b; line-height: 1.7; }",
             }}
             onEditorChange={onChange}
           />

@@ -10,7 +10,7 @@ import SafeImage from "../SafeImage";
 function PostForm({ post }) {
   const resolvedImageId =
     post?.featureimage || post?.featuredImage || post?.featureImage || "";
-  const { register, handleSubmit, watch, setValue ,getValues , control } = useForm({
+  const { register, handleSubmit, watch, setValue ,getValues , control, formState: { isSubmitting } } = useForm({
     // we pass those value which we want to pass it || here we have to know about may be user came for update so pasiing defaut val is not good because sometime  we are passing a update data like put in form . so we put dynamic data in defualt val
     defaultValues: {
       title: post?.title || "",
@@ -22,47 +22,55 @@ function PostForm({ post }) {
   // console.log( "i am coming ", getValues('content'))
   const navigate = useNavigate();
   const userData = useSelector((state) => state.auth.userData);
+  const [submitError, setSubmitError] = React.useState("");
   // console.log("====================== id user data is commingor not ======== " , userData)
 
   const submit = async (data) => {
-    // console.log(data , "---------------------------------check what data came from form--------------")
-    if (post) {
-      console.log("post iside update button run or not " , post)
-      const file = data?.image?.[0]
-        ? await appwriteService.uploadFile(data.image[0])
-        : null;
-      if (file) {
-        // if we are update a post so first we have to dele those img which we made at time of creation  so that why at the time of post we have to delete first previos img than we uploard agin in update way .
-        if (resolvedImageId) appwriteService.deleteFile(resolvedImageId);
+    const image = data.image?.[0];
+    setSubmitError("");
+    let uploadedFile = null;
+    try {
+      if (!userData?.$id) {
+        throw new Error("Please sign in again before saving this story.");
       }
 
-      const updatePayload = {
+      if (post) {
+        uploadedFile = image
+          ? await appwriteService.uploadFile(image, userData.$id)
+          : null;
+        const dbpost = await appwriteService.updatePost(post.$id, {
+          title: data.title,
+          content: data.content,
+          status: data.status,
+          featureimage: uploadedFile ? uploadedFile.$id : resolvedImageId,
+        });
+        if (uploadedFile) {
+          if (resolvedImageId) await appwriteService.deleteFile(resolvedImageId);
+        }
+        navigate(`/post/${dbpost.$id}`);
+        return;
+      }
+
+      if (!image) {
+        throw new Error("Choose a cover image before publishing.");
+      }
+      uploadedFile = await appwriteService.uploadFile(image, userData.$id);
+      const dbpost = await appwriteService.createPost({
         title: data.title,
         slug: data.slug,
         content: data.content,
-        status: data.status,
-        ...(file ? { featureimage: file.$id } : {}),
-      };
-
-      const dbpost = await appwriteService.updatePost(post.$id, updatePayload);
-      if (dbpost) {
-        navigate(`/post/${dbpost.$id}`);
+        status: data.status || "active",
+        userid: userData.$id,
+        featureimage: uploadedFile.$id,
+      });
+      navigate(`/post/${dbpost.$id}`);
+    } catch (error) {
+      if (uploadedFile && !post) {
+        await appwriteService.deleteFile(uploadedFile.$id);
       }
-    } else {
-      //  always do first uplord file  or use upper method it optional but good practice
-      const file = await appwriteService.uploadFile(data.image[0]);
-      if (file) {
-        // console.log("--------------------file-----------upload succefully we are furethure running code -----------")
-        const { image, ...rest } = data;
-        const dbpost = await appwriteService.createPost({
-          ...rest,
-          userid: userData.$id,
-          featureimage: file.$id,
-        });
-        if (dbpost) {
-          navigate(`/post/${dbpost.$id}`);
-        }
-      }
+      setSubmitError(
+        error?.message || "Your story could not be saved. Please try again.",
+      );
     }
   };
 
@@ -95,87 +103,81 @@ function PostForm({ post }) {
   }, [watch , slugTransform , setValue])
 
   return (
-    <form onSubmit={handleSubmit(submit)} className="flex flex-wrap">
-      <div className="border">
-      </div>
-        <div className="w-2/3 px-2">
-            <Input
-            label="Title"
-            placeholder='Title'
-            className='mb-4'
-            {...register('title' , {
-              required : true,
-              
-            })}
-            />
-            <Input
-            label="slug"
-            placeholder='slug'
-            className='mb-4'
-            {...register('slug' , {
-              required : true,
-              
-            })}
-            onInput={(e)=>{
-              setValue('slug' , slugTransform(e.currentTarget.value) , {
-                shouldValidate : true 
-              });
-            }}
-            />
-
-            <RTE 
-            label='content :' 
-            name='content'
-            control={control}
-            defaultValue={getValues('content')}
-            
-            />
-        </div>
-        
-        <div>
-
-        <div className="w-5/3 px-2">
-          <Input 
-          label="Feature Image"
-          type='file'
-          className='mb-3'
-          accept="image/png, image/jpg, image/jpeg , image/gif"
-          {...register('image', { required : !post})}
-          
-          />
-
-          {post && (
-            <div className="w-full mb-4">
-              <SafeImage
-                src={appwriteService.getFilePreview(resolvedImageId)}
-                alt={post.title}
-                className="rounded-lg"
-                fallbackSeed={post.$id || post.title}
-                width={720}
-                height={420}
-              />
-
-            </div>
-          )}
-
-        </div>
-        <div className="w-5/3 px-2 mt-6">
-        <Select
-        options={['active' ,'inactive']}
-        label="Status"
-        className="mb-4"
-        {...register('status' , {required : true })}
+    <form
+      onSubmit={handleSubmit(submit)}
+      className="grid gap-8 lg:grid-cols-[minmax(0,1.8fr)_minmax(17rem,1fr)]"
+    >
+      {submitError && (
+        <p
+          role="alert"
+          className="lg:col-span-2 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {submitError}
+        </p>
+      )}
+      <div className="space-y-6">
+        <Input
+          label="Story title"
+          placeholder="Give your story a clear title"
+          {...register("title", { required: true })}
         />
-        <Button type="submit" bgColor={post ? "bg-green-500" : undefined } className="w-full  mt-5">
-          {post ? "Update" : "Submit"}
+        <Input
+          label="URL slug"
+          placeholder="story-url"
+          {...register("slug", { required: true })}
+          onInput={(event) => {
+            setValue("slug", slugTransform(event.currentTarget.value), {
+              shouldValidate: true,
+            });
+          }}
+        />
+        <RTE
+          label="Story content"
+          name="content"
+          control={control}
+          defaultValue={getValues("content")}
+        />
+      </div>
 
-
+      <aside className="h-fit space-y-6 rounded-xl border border-slate-200 bg-slate-50 p-5">
+        <h2 className="text-lg font-semibold text-slate-950">
+          Publishing details
+        </h2>
+        <Input
+          label="Cover image"
+          type="file"
+          accept="image/png, image/jpeg, image/gif"
+          {...register("image", { required: !post })}
+        />
+        {post && resolvedImageId && (
+          <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <SafeImage
+              src={appwriteService.getFilePreview(resolvedImageId)}
+              alt={post.title}
+              className="aspect-[16/10] w-full object-cover"
+              fallbackSeed={post.$id || post.title}
+              width={720}
+              height={450}
+            />
+          </div>
+        )}
+        <Select
+          options={["active", "inactive"]}
+          label="Status"
+          {...register("status", { required: true })}
+        />
+        <Button type="submit" className="w-full" disabled={isSubmitting}>
+          {isSubmitting
+            ? post
+              ? "Saving…"
+              : "Publishing…"
+            : post
+              ? "Save changes"
+              : "Publish story"}
         </Button>
-        </div>
-        </div>
-
+      </aside>
     </form>
-  )
+  );
 }
 
 export default PostForm;
