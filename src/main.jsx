@@ -4,7 +4,7 @@ import App from './App.jsx'
 import './index.css'
 import { Provider } from 'react-redux'
 import store from './store/store.js';
-import { createBrowserRouter , RouterProvider } from 'react-router-dom'
+import { createBrowserRouter , Navigate, RouterProvider } from 'react-router-dom'
 import {Protected , Login } from './components/index.js'
 
 //  importin all pages 
@@ -14,6 +14,9 @@ import AddPost from './pages/AddPost'
 import  Home from './pages/Home'
 import EditPost from './pages/EditPost'
 import Post from './pages/Post'
+import Profile from './pages/Profile'
+import EditProfile from './pages/EditProfile'
+import MyProfile from './pages/MyProfile'
 // import Login from './pages/LogIn'
 import Signup from './pages/Signup'
 
@@ -39,7 +42,7 @@ const router = createBrowserRouter([
         )
       },
       {
-        path : '/singup',
+        path : '/signup',
         element : (
         < Protected authentication={false}>
         <Signup/>
@@ -49,15 +52,32 @@ const router = createBrowserRouter([
         )
       },
       {
+        path : '/journal',
+        element : <AllPosts/>
+      },
+      {
         path : '/all-posts',
+        element : <Navigate to="/journal" replace />
+      },
+      {
+        path : '/my-profile',
         element : (
-        < Protected authentication={true}>
-          {" "}
-        <AllPosts/>
-        
+        <Protected authentication={true}>
+          <MyProfile />
         </Protected>
-        
         )
+      },
+      {
+        path : '/profile/edit',
+        element : (
+        <Protected authentication={true}>
+          <EditProfile />
+        </Protected>
+        )
+      },
+      {
+        path : '/profile/:username',
+        element : <Profile />
       },
       {
         path : '/add-post',

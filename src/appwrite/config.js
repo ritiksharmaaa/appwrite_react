@@ -1,6 +1,20 @@
 // import { Service } from "appwrite/types/service.js";
 import conf from "../conf/conf.js";
-import { Client, ID, Databases, Storage, Query } from "appwrite";
+import {
+  Client,
+  ID,
+  TablesDB,
+  Storage,
+  Query,
+  Permission,
+  Role,
+} from "appwrite";
+import { getDefaultProfileData } from "../utils/profile";
+
+const normalizeRow = (row) => ({
+  ...row,
+  ...(row.data || {}),
+});
 
 export class Service {
   client = new Client();
@@ -11,59 +25,46 @@ export class Service {
     this.client
       .setEndpoint(conf.appwriteUrl)
       .setProject(conf.appwriteProjectId);
-    this.databases = new Databases(this.client);
+    this.databases = new TablesDB(this.client);
     this.bucket = new Storage(this.client);
   }
-
-  async createPost(payload) {
-    try {
-      const rawData = payload?.datas ?? payload;
-      const dataToSend =
-        typeof rawData === "string" ? JSON.parse(rawData) : rawData;
-      return await this.databases.createDocument(
-        conf.appwriteDatabaseId,
-        conf.appwriteCollectionId,
-        ID.unique(),
-        dataToSend
-      
-      );
-    } catch (error) {
-      console.log("apperite service :: createpost :: error", error);
-    }
+  async createPost(data) {
+    const row = await this.databases.createRow({
+      databaseId: conf.appwriteDatabaseId,
+      tableId: conf.appwriteTableId,
+      rowId: ID.unique(),
+      data,
+      permissions: [
+        Permission.read(Role.any()),
+        Permission.update(Role.user(data.userid)),
+        Permission.delete(Role.user(data.userid)),
+      ],
+    });
+    return normalizeRow(row);
   }
 
-  async updatePost(
-    slug,
-    { title, slug: slugField, content, featureimage, featureImage, status }
-  ) {
-    try {
-      const resolvedFeatureImage = featureimage ?? featureImage;
-      const dataToUpdate = {};
-      if (title !== undefined) dataToUpdate.title = title;
-      if (slugField !== undefined) dataToUpdate.slug = slugField;
-      if (content !== undefined) dataToUpdate.content = content;
-      if (status !== undefined) dataToUpdate.status = status;
-      if (resolvedFeatureImage !== undefined)
-        dataToUpdate.featureimage = resolvedFeatureImage;
-
-      return await this.databases.updateDocument(
-        conf.appwriteDatabaseId,
-        conf.appwriteCollectionId,
-        slug,
-        dataToUpdate
-      );
-    } catch (error) {
-      console.log("apperite service :: updatePost :: error", error);
-    }
+  async updatePost(slug, { title, content, featureimage, status }) {
+    const row = await this.databases.updateRow({
+      databaseId: conf.appwriteDatabaseId,
+      tableId: conf.appwriteTableId,
+      rowId: slug,
+      data: {
+        title,
+        content,
+        featureimage,
+        status,
+      },
+    });
+    return normalizeRow(row);
   }
 
   async deletePost(slug) {
     try {
-      await this.databases.deleteDocument(
-        conf.appwriteDatabaseId,
-        conf.appwriteCollectionId,
-        slug
-      );
+      await this.databases.deleteRow({
+        databaseId: conf.appwriteDatabaseId,
+        tableId: conf.appwriteTableId,
+        rowId: slug,
+      });
       return true;
     } catch (error) {
       console.log("appwrite service :: deletepost :: errorfrom service", error);
@@ -75,11 +76,12 @@ export class Service {
 
   async getPost(slug) {
     try {
-      return await this.databases.getDocument(
-        conf.appwriteDatabaseId,
-        conf.appwriteCollectionId,
-        slug
-      );
+      const row = await this.databases.getRow({
+        databaseId: conf.appwriteDatabaseId,
+        tableId: conf.appwriteTableId,
+        rowId: slug,
+      });
+      return normalizeRow(row);
     } catch (error) {
       console.log("appwrite service :: getpost :: error from services", error);
     }
@@ -90,36 +92,173 @@ export class Service {
   // statud is key index which we create .
   async getPosts(queries = [Query.equal("status", "active")]) {
     try {
-      return await this.databases.listDocuments(
-        conf.appwriteDatabaseId,
-        conf.appwriteCollectionId,
-        // [you write whole ueries there]
-        queries
-        // this number is actually pagination .
-        // 100,
-        // 0,
-      );
+      const result = await this.databases.listRows({
+        databaseId: conf.appwriteDatabaseId,
+        tableId: conf.appwriteTableId,
+        queries,
+      });
+      return {
+        ...result,
+        rows: result.rows.map(normalizeRow),
+      };
     } catch (error) {
       console.log("apperite service :: getposts with query  :: error", error);
     }
   }
 
-  async uploadFile(file) {
-    try {
-      return await this.bucket.createFile(
-        conf.appwriteBucketId,
-        ID.unique(),
-        file
-      );
-    } catch (error) {
-      console.log("apperite service :: UploadFile t :: error");
-      return false;
+  async getPostsByAuthor(userId, includeInactive = false) {
+    const queries = [Query.equal("userid", userId)];
+    if (!includeInactive) {
+      queries.push(Query.equal("status", "active"));
     }
+
+    const result = await this.databases.listRows({
+      databaseId: conf.appwriteDatabaseId,
+      tableId: conf.appwriteTableId,
+      queries,
+    });
+    return result.rows.map(normalizeRow);
+  }
+
+  async getPublicPostsByAuthor(userId) {
+    return this.getPostsByAuthor(userId);
+  }
+
+  async getProfileById(userId) {
+    try {
+      const row = await this.databases.getRow({
+        databaseId: conf.appwriteDatabaseId,
+        tableId: conf.appwriteProfilesTableId,
+        rowId: userId,
+      });
+      return normalizeRow(row);
+    } catch (error) {
+      if (error.code === 404) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  async getOrCreateProfile(userData) {
+    const existing = await this.getProfileById(userData.$id);
+    if (existing) {
+      return { profile: existing, created: false };
+    }
+
+    const profile = await this.saveProfile(
+      userData.$id,
+      getDefaultProfileData(userData),
+    );
+    return { profile, created: true };
+  }
+
+  async getProfileByUsername(username) {
+    const result = await this.databases.listRows({
+      databaseId: conf.appwriteDatabaseId,
+      tableId: conf.appwriteProfilesTableId,
+      queries: [Query.equal("username", username.toLowerCase()), Query.limit(1)],
+    });
+    return result.rows[0] ? normalizeRow(result.rows[0]) : null;
+  }
+
+  async isProfileUsernameAvailable(username, userId) {
+    const existing = await this.getProfileByUsername(username.trim());
+    return !existing || existing.$id === userId;
+  }
+
+  isUniqueConstraintError(error) {
+    return (
+      Number(error?.code || error?.statusCode) === 409 ||
+      /unique column constraint|duplicate entry/i.test(error?.message || "")
+    );
+  }
+
+  async saveProfile(userId, data) {
+    const existing = await this.getProfileById(userId);
+    if (existing) {
+      const row = await this.databases.updateRow({
+        databaseId: conf.appwriteDatabaseId,
+        tableId: conf.appwriteProfilesTableId,
+        rowId: userId,
+        data,
+      });
+      return normalizeRow(row);
+    }
+
+    const row = await this.databases.createRow({
+      databaseId: conf.appwriteDatabaseId,
+      tableId: conf.appwriteProfilesTableId,
+      rowId: userId,
+      data,
+      permissions: [
+        Permission.read(Role.any()),
+        Permission.update(Role.user(userId)),
+        Permission.delete(Role.user(userId)),
+      ],
+    });
+    return normalizeRow(row);
+  }
+
+  async getCommentsByPost(postId) {
+    const result = await this.databases.listRows({
+      databaseId: conf.appwriteDatabaseId,
+      tableId: conf.appwriteCommentsTableId,
+      queries: [Query.equal("postId", postId)],
+    });
+    return result.rows.map(normalizeRow);
+  }
+
+  async getCommentsByAuthor(userId) {
+    const result = await this.databases.listRows({
+      databaseId: conf.appwriteDatabaseId,
+      tableId: conf.appwriteCommentsTableId,
+      queries: [Query.equal("userId", userId)],
+    });
+    return result.rows.map(normalizeRow);
+  }
+
+  async createComment(data, userId) {
+    const row = await this.databases.createRow({
+      databaseId: conf.appwriteDatabaseId,
+      tableId: conf.appwriteCommentsTableId,
+      rowId: ID.unique(),
+      data,
+      permissions: [
+        Permission.read(Role.any()),
+        Permission.delete(Role.user(userId)),
+      ],
+    });
+    return normalizeRow(row);
+  }
+
+  async deleteComment(commentId) {
+    await this.databases.deleteRow({
+      databaseId: conf.appwriteDatabaseId,
+      tableId: conf.appwriteCommentsTableId,
+      rowId: commentId,
+    });
+  }
+
+  async uploadFile(file, userId) {
+    return this.bucket.createFile({
+      bucketId: conf.appwriteBucketId,
+      fileId: ID.unique(),
+      file,
+      permissions: [
+        Permission.read(Role.any()),
+        Permission.update(Role.user(userId)),
+        Permission.delete(Role.user(userId)),
+      ],
+    });
   }
 
   async deleteFile(fileid) {
     try {
-      await this.bucket.deleteFile(conf.appwriteBucketId, fileid);
+      await this.bucket.deleteFile({
+        bucketId: conf.appwriteBucketId,
+        fileId: fileid,
+      });
       return true;
     } catch (error) {
       console.log(error);
@@ -127,10 +266,16 @@ export class Service {
     }
   }
 
+  getFileView(fileid) {
+    return this.bucket.getFileView({
+      bucketId: conf.appwriteBucketId,
+      fileId: fileid,
+    });
+  }
+
   getFilePreview(fileid) {
     if (!fileid) return "";
-    const url = this.bucket.getFilePreview(conf.appwriteBucketId, fileid);
-    return typeof url === "string" ? url : url?.toString?.() || "";
+    return this.getFileView(fileid).toString();
   }
 }
 const service = new Service();

@@ -1,97 +1,148 @@
-import React , {useState } from 'react'
-import {Link  , useNavigate } from 'react-router-dom'
-import {login as authLogin } from '../store/authSlice'
+import { useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { login as authLogin } from "../store/authSlice";
+import { Input, Button } from "./index";
+import AuthSplitLayout from "./AuthSplitLayout";
+import { useDispatch } from "react-redux";
+import authService, { getAuthErrorMessage } from "../appwrite/auth";
+import appwriteService from "../appwrite/config";
+import { useForm } from "react-hook-form";
 
-import { Input, Button, Logo} from "./index";
-import { useDispatch  } from 'react-redux'
-import authService  from '../appwrite/auth'
-import {useForm} from 'react-hook-form'
+function Login() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const dispatch = useDispatch();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({ shouldFocusError: true });
+  const [error, setError] = useState("");
 
-
-
-//  auth login is 
-
-
-function Login(props) {
-    const {callback} = props;
-    const navigate = useNavigate()
-    const dispatch = useDispatch()
-    const  {register , handleSubmit} = useForm()
-    const [error , setError] = useState("")
-//    doing asyn because we dont know how much time it take to get data from server 
-    const login = async (data ) =>{
-        setError('')
-        try {
-             const session = await authService.login(data)
-             if (session){
-                const userData = await authService.getCurrentUser()
-                // console.log(userData)
-                if (userData){
-                    dispatch(authLogin(userData))
-                    console.log("we" , userdata)
-                }
-                navigate("/")
-             }
-        } catch (error) {
-            setError(error.message)
-            
-        }
-
-
+  const login = async (data) => {
+    setError("");
+    try {
+      const session = await authService.login(data);
+      if (!session) {
+        throw new Error("Sign-in did not create a session.");
+      }
+      const userData = await authService.getCurrentUser();
+      if (!userData) {
+        throw new Error("Could not load your account after signing in.");
+      }
+      let profileCreated = false;
+      try {
+        ({ created: profileCreated } =
+          await appwriteService.getOrCreateProfile(userData));
+      } catch (profileError) {
+        console.error("Could not initialize the author profile.", profileError);
+        profileCreated = true;
+      }
+      dispatch(authLogin({ userData }));
+      const from = location.state?.from;
+      const destination = profileCreated
+        ? "/profile/edit?onboarding=1"
+        : from
+          ? `${from.pathname || "/"}${from.search || ""}${from.hash || ""}`
+          : "/";
+      navigate(destination, { replace: true });
+    } catch (loginError) {
+      setError(getAuthErrorMessage(loginError, "login"));
     }
-
+  };
 
   return (
-    <div className='flex items-center justify-center w-full'>
-        <div className={`mx-auto w-full max-w-lg bg-gray-100 rounded-xl p-10 border border-black/10 `}>
-            <div className="mb-2 flex justify-center">
-                <span className='inline-block w-full max-w[100px]'>
-                    <Logo width="100%"/>
-                </span>
-                <button  onClick={callback}>
-        X
-      </button>
+    <AuthSplitLayout
+      eyebrow="Logpost journal"
+      title="Welcome back."
+      description="Sign in to keep reading, writing, and sharing your stories."
+    >
+      <section className="relative w-full">
+        <button
+          type="button"
+          onClick={() => navigate("/")}
+          aria-label="Close sign in and return home"
+          className="absolute right-0 top-0 flex h-9 w-9 items-center justify-center rounded-full text-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+        >
+          <span aria-hidden="true">×</span>
+        </button>
 
-            </div>
-            <h2 className="text-center text-2xl font-bold leading-tight"> Sign in to your account </h2>
-            <p className="mt-2 text-center text-base text-black" >
-                Don't have any account?npsp: <Link to="/signup" className='font-medium text-primary translate-all duration-200 hover:underline '> Sign Up</Link>
-            </p>
-            {error &&  <p className="text-red-600 mt-8 text-center"> {error}</p> }
-            <form onSubmit={handleSubmit(login)} className='mt-8'>
-                <div className="space-y-5">
-                    <Input
-                    label="Email"
-                    placeholder="Enter your email ! "
-                    type="email"
-                    {...register('email' , { 
-                        required : true ,
-                        validate : {
-                            matchPatern: (value) => /^\w+([._]?\w+@\w+)*(\.\w{2,3})+$/.test(value) || "Email address must be a valid address",
-                        }
-                    })}
-                    />
-                    <Input 
-                    label="Password"
-                    type="password"
-                    placeholder="Enter your password"
-                    {...props}
-                    {...register('password' , {
-                        required : true ,
-                    })}
-
-                    />
-                    <Button 
-                    type="submit"
-                    className="w-full"
-                    >
-                        Sign In 
-                    </Button>
-                </div>
-            </form>
+        <div className="mb-7 pr-12">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-700">
+            Welcome back
+          </p>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
+            Sign in
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            Continue to your Logpost account.
+          </p>
         </div>
-    </div>
-  )
+
+        <p className="mb-6 text-sm text-slate-600">
+          New to Logpost?{" "}
+          <Link
+            to="/signup"
+            className="font-semibold text-indigo-700 hover:text-indigo-900"
+          >
+            Create an account
+          </Link>
+        </p>
+
+        {error && (
+          <p
+            role="alert"
+            className="mb-5 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            {error}
+          </p>
+        )}
+
+        <form onSubmit={handleSubmit(login)} className="space-y-5">
+          <Input
+            label="Email"
+            placeholder="you@example.com"
+            type="email"
+            autoComplete="email"
+            aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? "login-email-error" : undefined}
+            className={errors.email ? "border-red-500" : ""}
+            {...register("email", {
+              required: "Enter your email address.",
+              validate: {
+                matchPattern: (value) =>
+                  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ||
+                  "Enter a valid email address.",
+              },
+            })}
+          />
+          {errors.email && (
+            <p id="login-email-error" className="mt-1 text-sm text-red-600">
+              {errors.email.message}
+            </p>
+          )}
+          <Input
+            label="Password"
+            type="password"
+            placeholder="Enter your password"
+            autoComplete="current-password"
+            aria-invalid={Boolean(errors.password)}
+            aria-describedby={errors.password ? "login-password-error" : undefined}
+            className={errors.password ? "border-red-500" : ""}
+            {...register("password", { required: "Enter your password." })}
+          />
+          {errors.password && (
+            <p id="login-password-error" className="mt-1 text-sm text-red-600">
+              {errors.password.message}
+            </p>
+          )}
+          <Button type="submit" className="w-full" disabled={isSubmitting}>
+            {isSubmitting ? "Signing in…" : "Sign in"}
+          </Button>
+        </form>
+      </section>
+    </AuthSplitLayout>
+  );
 }
 
-export default Login
+export default Login;

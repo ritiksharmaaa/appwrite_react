@@ -12,7 +12,10 @@ import Select from './Select'
 import RTE  from "./RTE";
 import PostForm from './post-form/PostForm'
 import PostCard from './PostCard'
+import Icon from "./Icon";
+import BackButton from "./BackButton";
+import ProfileAvatar from "./ProfileAvatar";
 
 
 
-export {Header , RTE , Footer , Logo , Container  , LogoutBtn  , Button , Input , Protected  ,  Login , SignUp , Select  , PostForm  , PostCard}
+export {Header , RTE , Footer , Logo , Container  , LogoutBtn  , Button , Input , Protected  ,  Login , SignUp , Select  , PostForm  , PostCard, Icon, BackButton, ProfileAvatar}
