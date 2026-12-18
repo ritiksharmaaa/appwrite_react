@@ -1,3 +1,5 @@
+import PropTypes from "prop-types";
+
 /**
  * @param {import("../types/icon.js").IconProps} props
  */
@@ -5,6 +7,12 @@ function Icon({ name, className = "" }) {
   const paths = {
     back: <path d="M19 12H5m7 7-7-7 7-7" />,
     plus: <path d="M12 5v14M5 12h14" />,
+    search: (
+      <>
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-4-4" />
+      </>
+    ),
     website: (
       <>
         <circle cx="12" cy="12" r="10" />
@@ -46,5 +54,19 @@ function Icon({ name, className = "" }) {
     </svg>
   );
 }
+
+Icon.propTypes = {
+  name: PropTypes.oneOf([
+    "back",
+    "plus",
+    "search",
+    "website",
+    "github",
+    "linkedin",
+    "x",
+    "logout",
+  ]).isRequired,
+  className: PropTypes.string,
+};
 
 export default Icon;
