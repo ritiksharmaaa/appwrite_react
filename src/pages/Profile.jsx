@@ -5,6 +5,7 @@ import appwriteService from "../appwrite/config";
 import { BackButton, Container, PostCard } from "../components";
 import Icon from "../components/Icon";
 import ProfileAvatar from "../components/ProfileAvatar";
+import { getPostPublishedAt } from "../utils/postDate";
 
 const externalUrl = (value) => {
   if (!value) return null;
@@ -48,8 +49,8 @@ function Profile() {
             setPosts(
               authorPosts.sort(
                 (first, second) =>
-                  new Date(second.$createdAt || 0) -
-                  new Date(first.$createdAt || 0),
+                  new Date(getPostPublishedAt(second) || 0) -
+                  new Date(getPostPublishedAt(first) || 0),
               ),
             );
             setComments(

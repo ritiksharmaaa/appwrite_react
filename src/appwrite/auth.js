@@ -75,6 +75,10 @@ export class AuthService {
             throw error;
         }
     }
+
+    async updateName(name){
+        return await this.account.updateName({ name });
+    }
     
     
     //  for logout is delete sessionn , 

@@ -33,7 +33,14 @@ export class Service {
       databaseId: conf.appwriteDatabaseId,
       tableId: conf.appwriteTableId,
       rowId: ID.unique(),
-      data,
+      data: {
+        ...data,
+        ...(data.publishedAt
+          ? { publishedAt: data.publishedAt }
+          : data.status === "active"
+            ? { publishedAt: new Date().toISOString() }
+            : {}),
+      },
       permissions: [
         Permission.read(Role.any()),
         Permission.update(Role.user(data.userid)),
@@ -43,7 +50,10 @@ export class Service {
     return normalizeRow(row);
   }
 
-  async updatePost(slug, { title, content, featureimage, status }) {
+  async updatePost(
+    slug,
+    { title, content, featureimage, status, publishedAt },
+  ) {
     const row = await this.databases.updateRow({
       databaseId: conf.appwriteDatabaseId,
       tableId: conf.appwriteTableId,
@@ -53,6 +63,7 @@ export class Service {
         content,
         featureimage,
         status,
+        ...(publishedAt ? { publishedAt } : {}),
       },
     });
     return normalizeRow(row);
@@ -104,6 +115,17 @@ export class Service {
     } catch (error) {
       console.log("apperite service :: getposts with query  :: error", error);
     }
+  }
+
+  async getPostsBySlugs(slugs) {
+    if (!slugs.length) return [];
+
+    const result = await this.databases.listRows({
+      databaseId: conf.appwriteDatabaseId,
+      tableId: conf.appwriteTableId,
+      queries: [Query.equal("slug", slugs), Query.limit(100)],
+    });
+    return result.rows.map(normalizeRow);
   }
 
   async getPostsByAuthor(userId, includeInactive = false) {
@@ -266,6 +288,14 @@ export class Service {
     }
   }
 
+  isExternalFile(fileid) {
+    try {
+      return ["http:", "https:"].includes(new URL(fileid).protocol);
+    } catch {
+      return false;
+    }
+  }
+
   getFileView(fileid) {
     return this.bucket.getFileView({
       bucketId: conf.appwriteBucketId,
@@ -275,6 +305,7 @@ export class Service {
 
   getFilePreview(fileid) {
     if (!fileid) return "";
+    if (this.isExternalFile(fileid)) return fileid;
     return this.getFileView(fileid).toString();
   }
 }

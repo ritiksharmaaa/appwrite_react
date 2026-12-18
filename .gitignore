@@ -16,6 +16,7 @@ node_modules
 dist
 dist-ssr
 *.local
+/backups/hashnode-*.json
 
 # Editor directories and files
 .vscode/*

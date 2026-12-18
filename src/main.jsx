@@ -17,6 +17,7 @@ import Post from './pages/Post'
 import Profile from './pages/Profile'
 import EditProfile from './pages/EditProfile'
 import MyProfile from './pages/MyProfile'
+import ImportHashnode from './pages/ImportHashnode'
 // import Login from './pages/LogIn'
 import Signup from './pages/Signup'
 
@@ -88,6 +89,14 @@ const router = createBrowserRouter([
         
         </Protected>
         
+        )
+      },
+      {
+        path : '/import-hashnode',
+        element : (
+          <Protected authentication={true}>
+            <ImportHashnode />
+          </Protected>
         )
       },
       {

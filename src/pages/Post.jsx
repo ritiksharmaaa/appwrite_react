@@ -6,6 +6,7 @@ import { BackButton, Button, Container } from "../components";
 import parse from "html-react-parser";
 import ProfileAvatar from "../components/ProfileAvatar";
 import SafeImage from "../components/SafeImage";
+import { getPostPublishedAt } from "../utils/postDate";
 
 function Post() {
   const [post, setPost] = useState(null);
@@ -56,7 +57,12 @@ function Post() {
   const deletePost = () => {
     appwriteService.deletePost(post.$id).then((status) => {
       if (status) {
-        if (resolvedImageId) appwriteService.deleteFile(resolvedImageId);
+        if (
+          resolvedImageId &&
+          !appwriteService.isExternalFile(resolvedImageId)
+        ) {
+          appwriteService.deleteFile(resolvedImageId);
+        }
         navigate("/");
       }
     });
@@ -149,8 +155,8 @@ function Post() {
                 </>
               ) : null}
               Published{" "}
-              {post.$createdAt
-                ? new Date(post.$createdAt).toLocaleDateString(undefined, {
+              {getPostPublishedAt(post)
+                ? new Date(getPostPublishedAt(post)).toLocaleDateString(undefined, {
                     day: "numeric",
                     month: "long",
                     year: "numeric",

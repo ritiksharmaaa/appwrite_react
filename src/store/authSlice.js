@@ -18,6 +18,11 @@ reducers : {
         state.userData = action.payload.userData ;
         // console.log("suceffully save userdat in store " , state.userData)
     },
+    updateUserName: (state, action) => {
+        if (state.userData) {
+            state.userData.name = action.payload;
+        }
+    },
     logout : (state) => {
         state.status = false;
         state.userData = null ;
@@ -27,5 +32,5 @@ reducers : {
 }
 })
 
-export const {login , logout} = AuthSlice.actions;
+export const {login , logout, updateUserName} = AuthSlice.actions;
 export default AuthSlice.reducer;
