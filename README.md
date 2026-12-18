@@ -6,14 +6,6 @@ React + Vite blog app using Appwrite for email/password authentication, post dat
 
 The replacement backend has been provisioned in the Appwrite project **Blog App - project**:
 
-| Resource | ID |
-| --- | --- |
-| Project | `6b1d1474003c37202ed4` |
-| Database | `blog-db` |
-| TablesDB table | `posts` |
-| Author profiles table | `profiles` |
-| Comments table | `comments` |
-| Storage bucket | `blog-images` |
 
 The project is in the `sgp` region. The existing `localhost` Web platform is configured.
 
