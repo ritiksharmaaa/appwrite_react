@@ -21,7 +21,7 @@ function AllPosts() {
     appwriteService
       .getPosts([
         Query.equal("status", "active"),
-        Query.orderDesc("$createdAt"),
+        Query.orderDesc("publishedAt"),
         Query.limit(PAGE_SIZE),
       ])
       .then((result) => {
@@ -49,7 +49,7 @@ function AllPosts() {
     try {
       const result = await appwriteService.getPosts([
         Query.equal("status", "active"),
-        Query.orderDesc("$createdAt"),
+        Query.orderDesc("publishedAt"),
         Query.limit(PAGE_SIZE),
         Query.offset(posts.length),
       ]);

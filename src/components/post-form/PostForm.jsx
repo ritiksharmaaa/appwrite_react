@@ -43,9 +43,21 @@ function PostForm({ post }) {
           content: data.content,
           status: data.status,
           featureimage: uploadedFile ? uploadedFile.$id : resolvedImageId,
+          publishedAt:
+            post.publishedAt ||
+            (data.status === "active"
+              ? post.status === "active"
+                ? post.$createdAt || new Date().toISOString()
+                : new Date().toISOString()
+              : undefined),
         });
         if (uploadedFile) {
-          if (resolvedImageId) await appwriteService.deleteFile(resolvedImageId);
+          if (
+            resolvedImageId &&
+            !appwriteService.isExternalFile(resolvedImageId)
+          ) {
+            await appwriteService.deleteFile(resolvedImageId);
+          }
         }
         navigate(`/post/${dbpost.$id}`);
         return;
@@ -63,7 +75,7 @@ function PostForm({ post }) {
         userid: userData.$id,
         featureimage: uploadedFile.$id,
       });
-      navigate(`/post/${dbpost.$id}`);
+      navigate(data.status === "inactive" ? `/post/${dbpost.$id}` : "/");
     } catch (error) {
       if (uploadedFile && !post) {
         await appwriteService.deleteFile(uploadedFile.$id);

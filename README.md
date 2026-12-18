@@ -21,9 +21,11 @@ The `posts` table has the columns `title`, `slug`, `content`, `status`, `userid`
 
 The `profiles` table stores a public author's username, display name, bio, location, availability, website, social links, and optional `profileImage` Appwrite Storage file ID. Rows are keyed by the matching Appwrite user ID, usernames are unique, public reads are enabled, and row-level permissions restrict edits to the profile owner. Profile article counts are derived from published post rows rather than stored separately. Profile photos are stored in the `blog-images` bucket; JPEG, PNG, and WebP files up to 5 MB are accepted. Users can replace or remove their photo, and public author views fall back to a single blue-circle initial if no image is available.
 
+The Appwrite Account is the source of truth for a user's name and email. The public `profiles` row mirrors the account name as `displayName` so anonymous readers can see it; email remains private and is never copied into that table. Editing a display name updates the account name and its public profile copy.
+
 After signup, Logpost creates a default profile using the account name and opens a prefilled onboarding form. Users can complete it then or skip. Existing accounts without a profile get the same onboarding the first time they sign in; **My profile** opens the public profile once one exists.
 
-The home page highlights one featured story and a few recent posts. **Journal** is the public chronological archive of all active posts, with pagination. Signed-in users can open profile and logout actions from the circular account button in the header.
+The home page highlights one featured story and the next three recent posts in a single ordered, four-row database read. **Journal** is the public chronological archive of all active posts, with pagination. Signed-in users can open profile and logout actions from the circular account button in the header.
 
 The `comments` table stores public post comments with the author ID, author name, optional profile handle, post ID, and post title. Authenticated users can create comments, and row-level permissions allow only the author to delete their own comment. Indexes support post and author comment lists.
 
@@ -68,3 +70,7 @@ npm run lint
 ```
 
 Then test signup/login, reading posts, creating a post with an image, editing it, and deleting it. The deleted Appwrite project does not restore its users or posts; restore them only if a backup/export is available.
+
+## Export Hashnode posts
+
+Run `npm run export:hashnode` to back up the published posts for `ritiksharmaaa` from Hashnode into `backups/hashnode-ritiksharmaaa.json`. This uses Hashnode's public GraphQL user/posts query and does not need a Personal Access Token. The JSON includes article Markdown and HTML, publication URLs, cover images, tags, and publish dates. It does not include drafts or download image files. Backup files under `backups/` are ignored by Git.

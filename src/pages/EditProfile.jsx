@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import appwriteService from "../appwrite/config";
+import authService from "../appwrite/auth";
 import { getDefaultProfileData } from "../utils/profile";
 import { BackButton, Container, Input, Button } from "../components";
 import ProfileAvatar from "../components/ProfileAvatar";
+import { updateUserName } from "../store/authSlice";
 
 const PROFILE_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const PROFILE_IMAGE_MAX_SIZE = 5 * 1024 * 1024;
 
 function EditProfile() {
   const userData = useSelector((state) => state.auth.userData);
+  const dispatch = useDispatch();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isOnboarding = searchParams.get("onboarding") === "1";
@@ -128,6 +131,8 @@ function EditProfile() {
     setFormError("");
     let uploadedFileId = null;
     let profileSaved = false;
+    let accountNameUpdated = false;
+    let accountNameRollbackFailed = false;
     try {
       const username = data.username.trim().toLowerCase();
       if (username !== profile?.username?.toLowerCase()) {
@@ -153,10 +158,15 @@ function EditProfile() {
         uploadedFileId = uploadedFile.$id;
       }
 
+      const displayName = data.displayName.trim();
+      const updatedUser = await authService.updateName(displayName);
+      accountNameUpdated = true;
+      dispatch(updateUserName(updatedUser.name));
+
       const savedProfile = await appwriteService.saveProfile(userData.$id, {
         ...data,
         username,
-        displayName: data.displayName.trim(),
+        displayName,
         profileImage: removeProfileImage
           ? ""
           : uploadedFileId || profile?.profileImage || "",
@@ -174,16 +184,28 @@ function EditProfile() {
       if (uploadedFileId && !profileSaved) {
         await appwriteService.deleteFile(uploadedFileId);
       }
+      let saveError =
+        error?.message || "Your profile could not be saved. Please try again.";
+      if (accountNameUpdated && !profileSaved) {
+        try {
+          const restoredUser = await authService.updateName(userData.name);
+          dispatch(updateUserName(restoredUser.name));
+        } catch (rollbackError) {
+          accountNameRollbackFailed = true;
+          saveError = `Your profile could not be saved, and the account name could not be restored. ${rollbackError?.message || ""}`.trim();
+        }
+      }
       if (appwriteService.isUniqueConstraintError(error)) {
         setError("username", {
           type: "validate",
           message: "That profile handle was just claimed. Choose another.",
         });
         setFocus("username");
+        if (accountNameRollbackFailed) {
+          setFormError(saveError);
+        }
       } else {
-        setFormError(
-          error?.message || "Your profile could not be saved. Please try again.",
-        );
+        setFormError(saveError);
       }
     }
   };

@@ -1,10 +1,12 @@
 import { Link } from "react-router-dom";
 import appwriteService from "../appwrite/config";
 import SafeImage from "./SafeImage";
+import { getPostPublishedAt } from "../utils/postDate";
 
-function PostCard({ $id, title, featureimage, $createdAt, status }) {
-  const date = $createdAt
-    ? new Date($createdAt).toLocaleDateString(undefined, {
+function PostCard({ $id, title, featureimage, publishedAt, $createdAt, status }) {
+  const postDate = getPostPublishedAt({ publishedAt, $createdAt });
+  const date = postDate
+    ? new Date(postDate).toLocaleDateString(undefined, {
         year: "numeric",
         month: "short",
         day: "numeric",
