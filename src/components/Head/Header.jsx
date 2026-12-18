@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { Logo, LogoutBtn } from "../index.js";
 import Icon from "../Icon";
@@ -9,10 +9,14 @@ import appwriteService from "../../appwrite/config";
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const authStatus = useSelector((state) => state.auth.status);
   const userData = useSelector((state) => state.auth.userData);
   const accountMenuRef = useRef(null);
+  const searchInputRef = useRef(null);
   const location = useLocation();
+  const navigate = useNavigate();
+  const [searchTerm, setSearchTerm] = useState("");
   const [accountProfile, setAccountProfile] = useState(null);
   const linkClass =
     "block rounded-md px-2.5 py-1.5 text-sm font-medium text-slate-600 transition hover:text-slate-950";
@@ -20,6 +24,24 @@ function Header() {
   const closeMenus = () => {
     setMenuOpen(false);
     setAccountMenuOpen(false);
+    setMobileSearchOpen(false);
+  };
+
+  useEffect(() => {
+    if (mobileSearchOpen) searchInputRef.current?.focus();
+  }, [mobileSearchOpen]);
+
+  useEffect(() => {
+    setSearchTerm(new URLSearchParams(location.search).get("q") || "");
+  }, [location.search]);
+
+  const submitSearch = (event) => {
+    event.preventDefault();
+    const query = searchTerm.trim();
+    if (!query) return;
+
+    closeMenus();
+    navigate(`/search?q=${encodeURIComponent(query)}`);
   };
 
   useEffect(() => {
@@ -76,15 +98,75 @@ function Header() {
       <div className="mx-auto w-full max-w-5xl px-4">
         <nav
           aria-label="Main navigation"
-          className="flex min-h-[56px] items-center justify-between gap-4"
+          className="relative flex min-h-[56px] items-center justify-between gap-2 md:gap-4"
         >
-          <Link to="/" aria-label="Logpost home" onClick={closeMenus}>
+          <Link
+            to="/"
+            aria-label="Logpost home"
+            onClick={closeMenus}
+            className={mobileSearchOpen ? "hidden md:block" : "block"}
+          >
             <Logo />
           </Link>
 
+          <form
+            role="search"
+            aria-label="Search stories"
+            onSubmit={submitSearch}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setMobileSearchOpen(false);
+            }}
+            className={`${mobileSearchOpen ? "flex" : "hidden"} w-full min-w-0 items-center md:absolute md:left-1/2 md:top-1/2 md:flex md:w-[40vw] md:max-w-[520px] md:-translate-x-1/2 md:-translate-y-1/2`}
+          >
+            <label htmlFor="site-search" className="sr-only">
+              Search stories
+            </label>
+            <div className="flex h-10 w-full min-w-0 flex-1 overflow-hidden rounded-full border border-slate-300 bg-slate-50 transition focus-within:border-indigo-400 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-100">
+              <input
+                id="site-search"
+                ref={searchInputRef}
+                type="search"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                maxLength={100}
+                placeholder="Search"
+                className="min-w-0 flex-1 bg-transparent px-4 text-sm text-slate-900 outline-none placeholder:text-slate-500"
+              />
+              {mobileSearchOpen && (
+                <button
+                  type="button"
+                  aria-label="Close search"
+                  onClick={() => setMobileSearchOpen(false)}
+                  className="inline-flex w-10 shrink-0 items-center justify-center text-2xl leading-none text-slate-700 hover:bg-slate-100 md:hidden"
+                >
+                  <span aria-hidden="true">×</span>
+                </button>
+              )}
+              <button
+                type="submit"
+                aria-label="Search"
+                className="inline-flex w-12 shrink-0 items-center justify-center border-l border-slate-300 bg-slate-100 text-slate-700 transition hover:bg-slate-200"
+              >
+                <Icon name="search" className="h-5 w-5" />
+              </button>
+            </div>
+          </form>
+
           <button
             type="button"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-slate-200 text-slate-800 transition hover:bg-slate-50 md:hidden"
+            aria-label="Open search"
+            onClick={() => {
+              setMenuOpen(false);
+              setMobileSearchOpen(true);
+            }}
+            className={`${mobileSearchOpen ? "hidden" : "inline-flex"} h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100 md:hidden`}
+          >
+            <Icon name="search" className="h-5 w-5" />
+          </button>
+
+          <button
+            type="button"
+            className={`${mobileSearchOpen ? "hidden" : "inline-flex"} h-10 w-10 shrink-0 items-center justify-center rounded-md border border-slate-200 text-slate-800 transition hover:bg-slate-50 md:hidden`}
             aria-label={menuOpen ? "Close navigation" : "Open navigation"}
             aria-expanded={menuOpen}
             aria-controls="primary-navigation"
@@ -97,7 +179,7 @@ function Header() {
 
           <div
             id="primary-navigation"
-            className={`${menuOpen ? "flex" : "hidden"} absolute left-0 right-0 top-full flex-col gap-1 border-b border-slate-200 bg-white px-6 py-4 shadow-lg md:static md:flex md:flex-row md:items-center md:gap-1 md:border-0 md:bg-transparent md:p-0 md:shadow-none`}
+            className={`${menuOpen ? "flex" : "hidden"} absolute left-0 right-0 top-full flex-col gap-1 border-b border-slate-200 bg-white px-6 py-4 shadow-lg md:static md:ml-auto md:flex md:flex-row md:items-center md:gap-1 md:border-0 md:bg-transparent md:p-0 md:shadow-none`}
           >
             <Link to="/" className={linkClass} onClick={closeMenus}>
               Home
@@ -107,15 +189,6 @@ function Header() {
             </Link>
             {authStatus ? (
               <>
-                <Link
-                  to="/add-post"
-                  aria-label="Create a post"
-                  title="Create a post"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-indigo-700 text-white transition hover:bg-indigo-800 focus:outline-none focus:ring-2 focus:ring-indigo-300"
-                  onClick={closeMenus}
-                >
-                  <Icon name="plus" className="h-5 w-5" />
-                </Link>
                 <div className="relative" ref={accountMenuRef}>
                   <button
                     type="button"
@@ -140,6 +213,14 @@ function Header() {
                       <p className="truncate px-3 py-2 text-sm font-semibold text-slate-900">
                         {userData?.name || "Your account"}
                       </p>
+                      <Link
+                        to="/add-post"
+                        onClick={closeMenus}
+                        className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+                      >
+                        <Icon name="plus" className="h-4 w-4" />
+                        Create a post
+                      </Link>
                       <Link
                         to="/my-profile"
                         onClick={closeMenus}

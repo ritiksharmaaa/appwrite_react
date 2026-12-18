@@ -11,6 +11,8 @@ import {
 } from "appwrite";
 import { getDefaultProfileData } from "../utils/profile";
 
+export const SEARCH_PAGE_SIZE = 12;
+
 const normalizeRow = (row) => ({
   ...row,
   ...(row.data || {}),
@@ -19,6 +21,7 @@ const normalizeRow = (row) => ({
 export class Service {
   client = new Client();
   databases;
+  profileCache = new Map();
   // this bucket is called storage here .
   bucket;
   constructor() {
@@ -117,6 +120,37 @@ export class Service {
     }
   }
 
+  async searchPosts(searchTerm, offset = 0) {
+    const term = String(searchTerm || "").trim();
+    if (term.length < 3) {
+      throw new Error("Search terms must contain at least three characters.");
+    }
+    if (term.length > 100) {
+      throw new Error("Search terms cannot exceed 100 characters.");
+    }
+
+    const result = await this.databases.listRows({
+      databaseId: conf.appwriteDatabaseId,
+      tableId: conf.appwriteTableId,
+      queries: [
+        Query.equal("status", "active"),
+        Query.or([
+          Query.search("title", term),
+          Query.search("content", term),
+        ]),
+        Query.orderDesc("publishedAt"),
+        Query.limit(SEARCH_PAGE_SIZE + 1),
+        ...(offset > 0 ? [Query.offset(offset)] : []),
+      ],
+      total: false,
+    });
+
+    return {
+      ...result,
+      rows: result.rows.map(normalizeRow),
+    };
+  }
+
   async getPostsBySlugs(slugs) {
     if (!slugs.length) return [];
 
@@ -147,17 +181,32 @@ export class Service {
   }
 
   async getProfileById(userId) {
-    try {
-      const row = await this.databases.getRow({
+    if (!userId) return null;
+    if (this.profileCache.has(userId)) {
+      return this.profileCache.get(userId);
+    }
+
+    const request = this.databases
+      .getRow({
         databaseId: conf.appwriteDatabaseId,
         tableId: conf.appwriteProfilesTableId,
         rowId: userId,
+      })
+      .then(normalizeRow)
+      .catch((error) => {
+        if (error.code === 404) {
+          return null;
+        }
+        throw error;
       });
-      return normalizeRow(row);
+    this.profileCache.set(userId, request);
+
+    try {
+      const profile = await request;
+      this.profileCache.set(userId, profile);
+      return profile;
     } catch (error) {
-      if (error.code === 404) {
-        return null;
-      }
+      this.profileCache.delete(userId);
       throw error;
     }
   }
@@ -205,7 +254,9 @@ export class Service {
         rowId: userId,
         data,
       });
-      return normalizeRow(row);
+      const profile = normalizeRow(row);
+      this.profileCache.set(userId, profile);
+      return profile;
     }
 
     const row = await this.databases.createRow({
@@ -219,7 +270,9 @@ export class Service {
         Permission.delete(Role.user(userId)),
       ],
     });
-    return normalizeRow(row);
+    const profile = normalizeRow(row);
+    this.profileCache.set(userId, profile);
+    return profile;
   }
 
   async getCommentsByPost(postId) {

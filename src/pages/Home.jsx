@@ -12,8 +12,8 @@ const getExcerpt = (content = "") => {
     .replace(/<[^>]*>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  return excerpt.length > 180
-    ? `${excerpt.slice(0, 180).trimEnd()}…`
+  return excerpt.length > 140
+    ? `${excerpt.slice(0, 140).trimEnd()}…`
     : excerpt;
 };
 
@@ -41,7 +41,7 @@ function Home() {
       .getPosts([
         Query.equal("status", "active"),
         Query.orderDesc("publishedAt"),
-        Query.limit(4),
+        Query.limit(6),
       ])
       .then((result) => {
         if (!result) {
@@ -65,35 +65,13 @@ function Home() {
   const otherPosts = posts.slice(1);
 
   return (
-    <div className="min-h-screen bg-[#f7f8fa] text-slate-950">
+    <div className="min-h-screen bg-white text-slate-950">
       <Container>
-        <div className="mx-auto max-w-7xl">
-          <section className="flex flex-col gap-6 py-10 sm:py-14 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-white px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-indigo-700">
-                <span className="h-2 w-2 rounded-full bg-indigo-600" />
-                Logpost journal
-              </p>
-              <h1 className="max-w-3xl text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
-                Ideas worth your time.
-              </h1>
-              <p className="mt-4 max-w-xl text-base leading-7 text-slate-600 sm:text-lg">
-                Thoughtful writing on technology, creative work, and the ideas
-                shaping what comes next.
-              </p>
-            </div>
-            <Link
-              to="/journal"
-              className="inline-flex w-fit items-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 transition hover:border-indigo-300 hover:text-indigo-700"
-            >
-              Explore all stories <span aria-hidden="true">→</span>
-            </Link>
-          </section>
-
+        <div className="mx-auto max-w-6xl">
           {loading ? (
             <section
               id="latest"
-              className="rounded-3xl border border-slate-200 bg-white py-20 text-center"
+              className="scroll-mt-24 py-12 text-center sm:py-16"
             >
               <p role="status" className="text-sm text-slate-500">
                 Loading the latest stories…
@@ -102,7 +80,7 @@ function Home() {
           ) : loadError ? (
             <section
               id="latest"
-              className="rounded-3xl border border-slate-200 bg-white px-6 py-16 text-center"
+              className="scroll-mt-24 py-12 text-center sm:py-16"
             >
               <p role="alert" className="text-sm text-slate-600">
                 Stories couldn’t be loaded. Check your connection and try
@@ -111,94 +89,96 @@ function Home() {
               <button
                 type="button"
                 onClick={() => setLoadAttempt((current) => current + 1)}
-                className="mt-4 rounded-full bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800"
+                className="mt-4 rounded-md bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800"
               >
                 Try again
               </button>
             </section>
           ) : latestPost ? (
             <>
-              <section id="latest" aria-labelledby="latest-heading">
-                <div className="mb-5 flex items-end justify-between gap-4">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-700">
-                      Fresh from the journal
-                    </p>
-                    <h2
-                      id="latest-heading"
-                      className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl"
-                    >
-                      The latest story
-                    </h2>
-                  </div>
-                  <span className="pb-1 text-right text-xs font-medium text-slate-500 sm:text-sm">
+              <section
+                id="latest"
+                aria-labelledby="latest-heading"
+                className="scroll-mt-24 pb-10 pt-5 sm:pb-12 sm:pt-6"
+              >
+                <div className="mb-3 flex items-center justify-between border-b border-slate-200 pb-3">
+                  <h2
+                    id="latest-heading"
+                    className="text-sm font-semibold text-slate-900"
+                  >
+                    Latest story
+                  </h2>
+                  <span className="text-xs font-medium text-slate-500">
                     {formatDate(getPostPublishedAt(latestPost))}
                   </span>
                 </div>
 
-                <article className="grid overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm lg:min-h-[25rem] lg:grid-cols-2">
-                  <Link
-                    to={`/post/${latestPost.$id}`}
-                    aria-label={`Read ${latestPost.title}`}
-                    className="group relative min-h-[16rem] overflow-hidden bg-gradient-to-br from-indigo-700 via-slate-800 to-slate-950 sm:min-h-[22rem] lg:min-h-full"
-                  >
-                    {latestPost.featureimage && (
-                      <SafeImage
-                        src={appwriteService.getFilePreview(
-                          latestPost.featureimage,
-                        )}
-                        alt={latestPost.title}
-                        className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.03]"
-                        fallbackSeed={latestPost.$id || latestPost.title}
-                        width={1200}
-                        height={800}
-                      />
-                    )}
-                    <span className="absolute left-5 top-5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-indigo-800 shadow-sm">
-                      Latest
+                <article className="relative isolate min-h-[17rem] overflow-hidden rounded-xl bg-slate-900 sm:min-h-[20rem] lg:min-h-[22rem]">
+                  {latestPost.featureimage ? (
+                    <SafeImage
+                      src={appwriteService.getFilePreview(
+                        latestPost.featureimage,
+                      )}
+                      alt=""
+                      className="absolute inset-0 -z-20 h-full w-full object-cover"
+                      fallbackSeed={latestPost.$id || latestPost.title}
+                      width={1200}
+                      height={630}
+                    />
+                  ) : (
+                    <div className="absolute inset-0 -z-20 bg-gradient-to-br from-indigo-700 via-slate-800 to-slate-950" />
+                  )}
+                  <div className="absolute inset-0 -z-10 bg-gradient-to-t from-slate-950/90 via-slate-950/25 to-slate-950/5" />
+                  <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-7 lg:p-8">
+                    <span className="inline-flex rounded bg-white/15 px-3 py-1 text-xs font-semibold tracking-wide text-white backdrop-blur">
+                      Featured perspective
                     </span>
-                  </Link>
-
-                  <div className="flex flex-col justify-center p-6 sm:p-9 lg:p-12">
-                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-indigo-700">
-                      Published {formatDate(getPostPublishedAt(latestPost))}
-                    </p>
-                    <h3 className="mt-4 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl lg:text-4xl">
-                      {latestPost.title}
-                    </h3>
-                    <p className="mt-4 text-sm leading-6 text-slate-600 sm:text-base sm:leading-7">
+                    <Link
+                      to={`/post/${latestPost.$id}`}
+                      className="mt-3 block max-w-4xl"
+                    >
+                      <h3 className="text-lg font-semibold leading-tight tracking-tight sm:text-xl lg:text-2xl">
+                        {latestPost.title}
+                      </h3>
+                    </Link>
+                    <p className="mt-2 max-w-2xl text-xs leading-5 text-slate-200 sm:text-sm">
                       {getExcerpt(latestPost.content) ||
                         "A fresh perspective from the Logpost journal."}
                     </p>
-                    <Link
-                      to={`/post/${latestPost.$id}`}
-                      className="mt-7 inline-flex w-fit items-center gap-2 rounded-full bg-indigo-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-800"
-                    >
-                      Read the story <span aria-hidden="true">→</span>
-                    </Link>
+                    <div className="mt-3 flex items-center justify-between gap-4 border-t border-white/25 pt-3">
+                      <span className="text-xs text-slate-200">
+                        Published {formatDate(getPostPublishedAt(latestPost))}
+                      </span>
+                      <Link
+                        to={`/post/${latestPost.$id}`}
+                        className="text-sm font-semibold text-white hover:text-indigo-200"
+                      >
+                        Read story <span aria-hidden="true">→</span>
+                      </Link>
+                    </div>
                   </div>
                 </article>
               </section>
 
               {otherPosts.length > 0 && (
-                <section className="pb-16 pt-12 sm:pb-20 sm:pt-16">
+                <section className="pb-16 sm:pb-20">
                   <div className="mb-6 flex items-end justify-between border-b border-slate-200 pb-4">
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-700">
-                        Keep exploring
+                        From the journal
                       </p>
-                      <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-                        More from the journal
+                      <h2 className="mt-2 text-xl font-semibold sm:text-2xl">
+                        More stories
                       </h2>
                     </div>
                     <Link
                       to="/journal"
-                      className="pb-1 text-sm font-semibold text-indigo-700 transition hover:text-indigo-900"
+                      className="text-sm font-semibold text-indigo-700 transition hover:text-indigo-900"
                     >
                       View all <span aria-hidden="true">→</span>
                     </Link>
                   </div>
-                  <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
                     {otherPosts.map((post) => (
                       <PostCard key={post.$id} {...post} />
                     ))}
@@ -209,7 +189,7 @@ function Home() {
           ) : (
             <section
               id="latest"
-              className="rounded-3xl border border-slate-200 bg-white px-6 py-16 text-center sm:px-10"
+              className="scroll-mt-24 rounded-xl border border-slate-200 bg-slate-50 px-6 py-14 text-center sm:px-10"
             >
               <p className="text-2xl font-semibold text-slate-900">
                 No published stories yet.
@@ -221,7 +201,7 @@ function Home() {
               </p>
               <Link
                 to={authStatus ? "/add-post" : "/login"}
-                className="mt-6 inline-flex rounded-full bg-indigo-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-800"
+                className="mt-6 inline-flex rounded-md bg-indigo-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-800"
               >
                 {authStatus ? "Write a post" : "Sign in"}
               </Link>

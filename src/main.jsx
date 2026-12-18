@@ -18,6 +18,7 @@ import Profile from './pages/Profile'
 import EditProfile from './pages/EditProfile'
 import MyProfile from './pages/MyProfile'
 import ImportHashnode from './pages/ImportHashnode'
+import SearchPosts from './pages/Search'
 // import Login from './pages/LogIn'
 import Signup from './pages/Signup'
 
@@ -55,6 +56,10 @@ const router = createBrowserRouter([
       {
         path : '/journal',
         element : <AllPosts/>
+      },
+      {
+        path : '/search',
+        element : <SearchPosts/>
       },
       {
         path : '/all-posts',

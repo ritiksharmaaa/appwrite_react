@@ -32,6 +32,8 @@ function ProfileAvatar({
           src={imageSource}
           alt={`${name}'s profile`}
           className="h-full w-full object-cover"
+          loading="lazy"
+          decoding="async"
           onError={() => setImageFailed(true)}
         />
       ) : (
